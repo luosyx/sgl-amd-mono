@@ -10,7 +10,8 @@ from sgl_amd_mono.hcu.common.lightop import native
 
 @pytest.mark.parametrize("rows", (1, 2, 3, 4))
 @pytest.mark.parametrize("heads,page_size", ((8, 128), (16, 64)))
-def test_qk_swa_matches_das_and_replays(rows, heads, page_size):
+@pytest.mark.parametrize("normalize_q", (True, False))
+def test_qk_swa_matches_das_and_replays(rows, heads, page_size, normalize_q):
     if not torch.cuda.is_available() or not is_gfx938(torch.device("cuda", 0)):
         pytest.skip("requires gfx938")
     op, _ = native()
@@ -19,6 +20,7 @@ def test_qk_swa_matches_das_and_replays(rows, heads, page_size):
 
     from sglang.kernels.ops.attention.dsv4.elementwise import (
         fused_k_norm_rope_flashmla,
+        fused_rope_inplace,
         fused_q_norm_rope,
     )
 
@@ -45,7 +47,7 @@ def test_qk_swa_matches_das_and_replays(rows, heads, page_size):
     def fused():
         op.dsv41_qk_swa(
             q, kv, kv_weight, torch.view_as_real(freqs).flatten(-2),
-            positions, slots, cache, out_q, page_size, 1e-6,
+            positions, slots, cache, out_q, page_size, 1e-6, normalize_q,
         )
 
     fused()
@@ -57,7 +59,11 @@ def test_qk_swa_matches_das_and_replays(rows, heads, page_size):
         cache.fill_(197)
         expected.fill_(197)
         positions.add_(advance)
-        fused_q_norm_rope(q, reference_q, 1e-6, freqs, positions)
+        if normalize_q:
+            fused_q_norm_rope(q, reference_q, 1e-6, freqs, positions)
+        else:
+            reference_q.copy_(q)
+            fused_rope_inplace(reference_q[..., -64:], None, freqs, positions=positions)
         fused_k_norm_rope_flashmla(
             kv, kv_weight, 1e-6, freqs, positions, slots, expected, page_size,
         )

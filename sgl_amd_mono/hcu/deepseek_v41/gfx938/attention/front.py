@@ -58,7 +58,7 @@ def qk_swa_prepare(original, attn, x, positions, forward_batch, attn_backend,
         and attn.is_dsv41 and forward_batch.forward_mode.is_decode()
         and is_gfx938(x.device) and x.dtype == torch.bfloat16
         and 0 < x.shape[0] <= 4 and attn.head_dim == 512
-        and attn.qk_rope_head_dim == 64 and attn.q_head_norm
+        and attn.qk_rope_head_dim == 64
         and not attn.use_mega_attention
         and q_rope_out is None and k_nope_out is None and k_rope_out is None
         and not overlap_layer_split_prefetch
@@ -110,7 +110,7 @@ def qk_swa_prepare(original, attn, x, positions, forward_batch, attn_backend,
     op.dsv41_qk_swa(
         q, kv, attn.kv_norm.weight, torch.view_as_real(attn.freqs_cis).flatten(-2),
         positions, slots, pool.get_swa_raw_buffer(attn.layer_id), q_out,
-        pool.swa_page_size, attn.eps,
+        pool.swa_page_size, attn.eps, attn.q_head_norm,
     )
     log_dispatch("K1", "dsv41_qk_swa", x.device.index)
 
