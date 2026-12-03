@@ -15,6 +15,7 @@ dependencies = []
 # SGLang loads the package as a general plugin, which registers its specs
 [project.entry-points."sglang.srt.plugins"]
 sgl_amd_mono = "sgl_amd_mono:register_specs"
+sgl_hcu_mono = "sgl_amd_mono.hcu:register_specs"
 
 [tool.setuptools.packages.find]
 include = ["sgl_amd_mono*"]

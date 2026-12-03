@@ -1,0 +1,10 @@
+"""Community K1 and K2/FFN assertions for the adapted sub-operations."""
+
+from dsv41_hcu.check_dspark_verify import test_greedy_verify_graph
+from dsv41_hcu.check_engram_prefetch import test_replay_prefetches_each_layers_current_indices
+from dsv41_hcu.check_ffn import test_router as test_ffn_router
+from dsv41_hcu.check_k1 import test_compressed_kv_bytes as test_k1_compressed_kv_bytes
+from dsv41_hcu.check_markov import test_markov_greedy as test_markov_greedy
+from dsv41_hcu.check_markov import test_markov_tokens_only
+from dsv41_hcu.check_mhc_boundary import test_dsv41_mhc_post_norm_graph, test_post_moe_uses_registry_decode_scope
+from dsv41_hcu.check_k1 import test_mhc_mix as test_k1_mhc_mix

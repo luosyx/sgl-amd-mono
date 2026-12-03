@@ -36,6 +36,10 @@ The library implements SGLang's monokernel interface ([RFC #43949](https://githu
 - **In-place weights.** The kernels read the weights SGLang loaded. The few weights that need another layout or precision (MiniMax-M3's attention projections run in FP8; MiniMax-M3.1-Flash's shared expert keeps the checkpoint's MXFP8 values; DeepSeek-V4-Pro's attention and shared-expert matrices, packed from the checkpoint into its tiles, about 6 GB a rank) are copied once at startup, and each copy is logged.
 - **Step glue in fewer launches (DeepSeek-V4.1-Flash).** Around the kernels, the DSpark step's attention metadata, accept, draft-KV inject and draft head, and the prefill indexer's kernels, run in fewer launches (`deepseek_v41/glue`). Each piece replaces an SGLang function only where its first call agrees with SGLang's output, and keeps SGLang's otherwise. `SGLANG_AMD_MONO_DSV41_GLUE=0` turns them all off; `SGLANG_AMD_MONO_DSV41_{METADATA,ACCEPT,INJECT,PREFILL_JIT,FUSED_POST,MARKOV}=0` one each. The FP8 draft head is off unless `SGLANG_AMD_MONO_DSV41_DRAFT_HEAD_FP8=1`. The inject and Markov kernels are HIP C++ built at their first use (`common/hip_ext.py`), so the serving image needs `hipcc`, `ninja` and torch's headers; the build sets `PYTORCH_ROCM_ARCH` for the process while it runs, and its library is cached under `SGLANG_AMD_MONO_CACHE_DIR`.
 
+### Hygon HCU
+
+DeepSeek-V4.1-Flash with channel-wise FP8 weights supports single-node TP8 on gfx938 through the DAS HCU plugin. See the [HCU setup and validation](sgl_amd_mono/hcu/README.md).
+
 ## Quick Start
 
 ### Requirements
