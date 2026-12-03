@@ -18,17 +18,18 @@ Use `sglang-das` main at `f0de515`. The nmz26 runtime is the
 The `sgl-amd-mono` wheel packages the Python HCU plugin and the upstream
 sources. The gfx938 machine code is compiled into the LightOP wheel. Build
 LightOP with the serving image's Torch and DTK and set
-`PYTORCH_ROCM_ARCH=gfx938`. The TP8 validation used LightOP `3090cd16`,
-an HCU change based on `master` at `183d217`. Reuse the compatible wheel
-by setting `LIGHTOP_WHEEL` to its absolute path. To build that version
-from the adjacent LightOP checkout, run the following from this repository.
+`PYTORCH_ROCM_ARCH=gfx938`. The Q/K SWA and compact TopK fusion tests use
+LightOP `eed10b3`, based on `master` at `183d217`. Reuse the compatible wheel
+by setting `LIGHTOP_WHEEL` to its absolute path. To build it from the adjacent
+LightOP checkout, run the following from this repository. Set
+`LIGHTOP_ROOT=../lightop-dsv41-fusions` on nmz26.
 
 ```bash
 lightop_repo=$(cd "${LIGHTOP_ROOT:-../lightop-mono-dsv41-gfx938}" && pwd -P)
 lightop_build=$(mktemp -d /tmp/lightop-gfx938.XXXXXX)
 mkdir "$lightop_build/source" "$lightop_build/wheels"
 git -c "safe.directory=$lightop_repo" -C "$lightop_repo" \
-    archive 3090cd16ed4ff7fe314b2b1d284d9828fc57d8fb | tar -xf - -C "$lightop_build/source"
+    archive eed10b3df108688454c8bfd3e3a1e534474a8af3 | tar -xf - -C "$lightop_build/source"
 PYTORCH_ROCM_ARCH=gfx938 MAX_JOBS=12 python3 -m pip wheel \
     --no-deps --no-build-isolation -w "$lightop_build/wheels" "$lightop_build/source"
 LIGHTOP_WHEEL=$(find "$lightop_build/wheels" -name 'lightop-*.whl' -print -quit)
