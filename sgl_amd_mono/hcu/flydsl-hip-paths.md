@@ -15,7 +15,7 @@
 
 - `SGLANG_HCU_DSV41_QK_SWA=1` 在 DAS `MQALayer._forward_prepare` 的普通 decode 调用接入 K1。新 kernel 按模型配置选择 Q head norm。Flash 的 Q 直接应用 RoPE，启用 head norm 时保留 DAS 的 BF16 舍入。KV 保留 FP32 归一化值，写 584 B/token 的 V4 SWA 页，分别向 NoPE FP8 数据、RoPE BF16 尾部和 UE8M0 scale 写入。负 slot 保留原页。
 - `SGLANG_HCU_DSV41_COMPACT_TOPK=1` 在 DAS `LightopCandidateIndexer.select_decode` 接入 K2i；沿用八槽紧凑候选块，Top512 在并列时优先较小逻辑 ID。
-- `SGLANG_HCU_DSV41_FUSED_GATE=1` 在 DAS `forward_gate` 和 `TopK.forward` 间传递同一轮 routing 结果。融合使用 FP32 gate logits，并在原 TopK 调用处记录路由统计。
+- `SGLANG_HCU_DSV41_FUSED_GATE=1` 在 DAS `forward_gate` 和 `TopK.forward` 间传递同一轮 routing 结果。默认 HCU gate 的 GEMM 先舍入到 BF16，再用 FP32 评分。融合保留这个舍入点和原 TopK 调用处的路由统计。
 - `SGLANG_HCU_DSV41_MHC_POST_NORM=1` 在 DAS `_post_fusion` 接入 K2 mHC。该路径消费已归约的张量。
 
 这些开关可单独对照。Triton GEMM 和 DAS 后端完整保留，配置或 ABI 超出候选支持范围时仍使用原调用。

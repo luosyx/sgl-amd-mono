@@ -34,6 +34,7 @@ def forward_gate(original, moe, hidden_states, gemm_output_zero_allocator, *, fu
     op, _ = native()
     if not (
         fused_gate and hasattr(op, "_bf16_mega_gate_hcu")
+        and getattr(op, "bf16_mega_gate_hcu_api_version", 0) >= 4
         and moe.gate.is_deepseek_v4 and not moe.is_hash and not moe.is_nextn
         and 0 < hidden_states.shape[0] <= 4 and is_gfx938(hidden_states.device)
     ):
@@ -47,7 +48,9 @@ def forward_gate(original, moe, hidden_states, gemm_output_zero_allocator, *, fu
     exec_config = get_exec()
     x, weight, bias = hidden_states, moe.gate.weight, cfg.correction_bias
     if not (
-        cfg.top_k == 6 and cfg.scoring_func == "sqrtsoftplus" and cfg.sqrtsoftplus_log1p
+        envs.SGLANG_OPT_BF16_FP32_GEMM_ALGO.get() == "cublas"
+        and not envs.SGLANG_USE_AITER.get()
+        and cfg.top_k == 6 and cfg.scoring_func == "sqrtsoftplus" and cfg.sqrtsoftplus_log1p
         and not cfg.use_grouped_topk and cfg.num_fused_shared_experts == 0
         and cfg.custom_routing_function is None
         and cfg.output_format in (None, TopKOutputFormat.STANDARD)
@@ -66,9 +69,11 @@ def forward_gate(original, moe, hidden_states, gemm_output_zero_allocator, *, fu
     ):
         return baseline()
 
+    # DAS's default HCU router rounds its GEMM result to BF16 before scoring.
     weights, ids, logits = op._bf16_mega_gate_hcu(
         x, weight, bias, cfg.top_k, cfg.renormalize, cfg.routed_scaling_factor,
         bool(cfg.apply_routed_scaling_factor_on_output),
+        round_logits_to_bf16=True,
     )
     output = StandardTopKOutput(weights, ids.to(torch.int32), logits)
     pending_gate.set(PendingGate(moe.topk, output, baseline))
