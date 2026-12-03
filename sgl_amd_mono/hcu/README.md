@@ -7,6 +7,8 @@ scorer and sqrtsoftplus expert router. DAS runs prefill, the sparse attention
 and projections, the original Triton expert GEMMs and RCCL collectives.
 Ordinary decode graphs cover batch sizes 1–4 by default.
 
+See [FlyDSL and HIP paths](flydsl-hip-paths.md) for the per-stage source mapping and stack profiling commands.
+
 ## Build and install
 
 Use `sglang-das` main at `f0de515`. The nmz26 runtime is the
