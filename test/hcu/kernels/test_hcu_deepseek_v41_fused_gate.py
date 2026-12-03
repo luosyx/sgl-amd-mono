@@ -25,9 +25,13 @@ def test_fused_gate_matches_separate_gemm_and_topk(rows):
     def forward():
         return op._bf16_mega_gate_hcu(x, weight, bias, 6, True, 1.5, True)
 
-    forward()
+    stream = torch.cuda.Stream()
+    stream.wait_stream(torch.cuda.current_stream())
+    with torch.cuda.stream(stream):
+        forward()
+    torch.cuda.current_stream().wait_stream(stream)
     graph = torch.cuda.CUDAGraph()
-    with torch.cuda.graph(graph):
+    with torch.cuda.graph(graph, stream=stream):
         actual_weight, actual_ids, actual_logits = forward()
 
     for _ in range(3):
