@@ -77,7 +77,7 @@ _FUSED_GATE = (
     ),
     (
         "sglang.srt.layers.moe.topk", "TopK.forward", fused_gate.forward_topk,
-        ("self", "args", "kwargs"),
+        ("self", "args", "backend", "kwargs"),
     ),
 )
 

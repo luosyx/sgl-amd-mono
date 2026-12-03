@@ -77,12 +77,12 @@ def forward_gate(original, moe, hidden_states, gemm_output_zero_allocator, *, fu
 
 def forward_topk(original, topk, hidden_states, router_logits, *,
                  num_token_non_padded=None, expert_location_dispatch_info=None,
-                 dynamic_expert_bias=None, router_logits_partials=None):
+                 dynamic_expert_bias=None, router_logits_partials=None, backend=None):
     pending = pending_gate.get()
     if pending is not None and pending.topk is topk and pending.output.router_logits is router_logits:
         pending_gate.set(None)
         if (
-            num_token_non_padded is None and expert_location_dispatch_info is None
+            backend is None and num_token_non_padded is None and expert_location_dispatch_info is None
             and dynamic_expert_bias is None and router_logits_partials is None
         ):
             topk.record_mega_gate_output(pending.output)
@@ -93,4 +93,5 @@ def forward_topk(original, topk, hidden_states, router_logits, *,
         topk, hidden_states, router_logits, num_token_non_padded=num_token_non_padded,
         expert_location_dispatch_info=expert_location_dispatch_info,
         dynamic_expert_bias=dynamic_expert_bias, router_logits_partials=router_logits_partials,
+        backend=backend,
     )

@@ -117,3 +117,8 @@ def test_das_routes_decode_and_preserves_original_forward(monkeypatch):
     assert not model.forward(None, None, batch(4, "prefill"))
     assert not model.forward(None, None, batch(4, "verify"))
     assert not dispatch._model_active.get()
+
+
+def test_gfx938_experimental_hooks_match_das_call_sites():
+    for module, name, _, signature in (hook_spec._QK_SWA, *hook_spec._FUSED_GATE):
+        assert hook_spec._compatible(module, name, signature), (module, name)
