@@ -7,20 +7,39 @@ scorer and sqrtsoftplus expert router. DAS runs prefill, the sparse attention
 and projections, the original Triton expert GEMMs and RCCL collectives.
 Ordinary decode graphs cover batch sizes 1–4 by default.
 
-## Installation
+## Build and install
 
-Use `sglang-das` main at `f0de515` and a gfx938 LightOP wheel built from
-LightOP `master` at `183d217` with the HCU changes. The nmz26 runtime is
-the `20261120-1024-dpskv4` image with Python 3.10 and DTK 2604.1.
-Place the `sglang-das` checkout beside this repository, or set `DAS_ROOT`.
+Use `sglang-das` main at `f0de515`. The nmz26 runtime is the
+`20261120-1024-dpskv4` image with Python 3.10 and DTK 2604.1. Place the
+`sglang-das` checkout beside this repository, or set `DAS_ROOT`.
 
-From the repository root, set `LIGHTOP_WHEEL` to the path of the gfx938
-wheel and install into an isolated runtime.
+The `sgl-amd-mono` wheel packages the Python HCU plugin and the upstream
+sources. The gfx938 machine code is compiled into the LightOP wheel. Build
+LightOP with the serving image's Torch and DTK and set
+`PYTORCH_ROCM_ARCH=gfx938`. The TP8 validation used LightOP `3090cd16`,
+an HCU change based on `master` at `183d217`. Reuse the compatible wheel
+by setting `LIGHTOP_WHEEL` to its absolute path. To build that version
+from the adjacent LightOP checkout, run the following from this repository.
+
+```bash
+lightop_repo=$(cd "${LIGHTOP_ROOT:-../lightop-mono-dsv41-gfx938}" && pwd -P)
+lightop_build=$(mktemp -d /tmp/lightop-gfx938.XXXXXX)
+mkdir "$lightop_build/source" "$lightop_build/wheels"
+git -c "safe.directory=$lightop_repo" -C "$lightop_repo" \
+    archive 3090cd16ed4ff7fe314b2b1d284d9828fc57d8fb | tar -xf - -C "$lightop_build/source"
+PYTORCH_ROCM_ARCH=gfx938 MAX_JOBS=12 python3 -m pip wheel \
+    --no-deps --no-build-isolation -w "$lightop_build/wheels" "$lightop_build/source"
+LIGHTOP_WHEEL=$(find "$lightop_build/wheels" -name 'lightop-*.whl' -print -quit)
+```
+
+Build the repository wheel and install both into an isolated runtime.
 
 ```bash
 export SGL_HCU_RUNTIME=/tmp/sgl-amd-mono-hcu-runtime
+mono_wheels=$(mktemp -d /tmp/sgl-amd-mono-wheels.XXXXXX)
+python3 -m pip wheel --no-deps --no-build-isolation -w "$mono_wheels" .
 python3 -m pip install --no-deps --no-build-isolation \
-    --target "$SGL_HCU_RUNTIME" "$LIGHTOP_WHEEL" .
+    --target "$SGL_HCU_RUNTIME" "$LIGHTOP_WHEEL" "$mono_wheels"/sgl_amd_mono-*.whl
 ```
 
 ## Serve and verify TP8
