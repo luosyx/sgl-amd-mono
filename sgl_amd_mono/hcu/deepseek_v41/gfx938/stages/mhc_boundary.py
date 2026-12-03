@@ -6,6 +6,12 @@ from ....common.device import is_gfx938
 from ....common.lightop import aligned_tensor, log_dispatch, native
 
 
+SGLANG_READS = {
+    "srt/batch_invariant_ops/__init__.py": ("is_batch_invariant_mode_enabled",),
+    "srt/models/deepseek_v4_mhc.py": ("HcNormed", "HcState"),
+}
+
+
 def post_fusion(original, hc, y, residual, coefficients, next, mode=None):
     if (
         (mode is not None and not mode.is_decode()) or next is None or next.hc is None

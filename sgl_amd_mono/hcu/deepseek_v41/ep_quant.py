@@ -9,6 +9,12 @@ import torch
 from ..common.device import is_gfx938
 
 
+SGLANG_READS = {
+    "srt/runtime_context.py": ("get_parallel",),
+    "kernels/ops/quantization/fp8_kernel.py": ("scaled_fp8_quant",),
+    "srt/plugins/hook_registry.py": ("HookRegistry", "HookType"),
+}
+
 logger = logging.getLogger(__name__)
 TP8_GROUPS = 8
 TP8_GROUP_WIDTH = 288

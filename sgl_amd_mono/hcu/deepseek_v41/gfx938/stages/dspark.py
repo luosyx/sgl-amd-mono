@@ -6,6 +6,9 @@ from ....common.device import is_gfx938
 from ....common.lightop import aligned_tensor, log_dispatch, native
 
 
+SGLANG_READS = {"kernels/ops/speculative/dspark/dspark_accept.py": ("_row_argmax",)}
+
+
 def accept_greedy(original, *, candidates, target_logits, verify_num_draft_tokens,
                   cutoff_verify_lens=None, fused_argmax=False):
     device = candidates.device

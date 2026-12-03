@@ -8,6 +8,10 @@ from ..gfx938.stages.mhc_boundary import post_fusion
 from ..gfx938.stages.router import k2_route
 
 
+SGLANG_READS = {
+    "srt/batch_invariant_ops/__init__.py": ("is_batch_invariant_mode_enabled",),
+}
+
 _model_active = ContextVar("sgl_hcu_mono_dsv41_model", default=False)
 
 

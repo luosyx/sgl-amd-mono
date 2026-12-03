@@ -9,6 +9,9 @@ from ....common.device import is_gfx938
 from ....common.lightop import log_dispatch
 
 
+SGLANG_READS = {"srt/runtime_context.py": ("get_parallel",)}
+
+
 class Lookup(NamedTuple):
     indices: torch.Tensor
     values: torch.Tensor

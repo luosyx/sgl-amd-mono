@@ -10,6 +10,8 @@ from .gfx938.stages import dspark, engram
 from .glue import dispatch
 
 
+SGLANG_READS = {"srt/plugins/hook_registry.py": ("HookRegistry", "HookType")}
+
 logger = logging.getLogger(__name__)
 # Community test limits at 48 rows, from sgl-amd-mono 48b650ef.
 MAX_TEST_ROWS = 48

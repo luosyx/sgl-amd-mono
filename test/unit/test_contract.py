@@ -24,6 +24,7 @@ import sgl_amd_mono
 # Inspect the source without importing SGLang and its runtime dependencies.
 ROOT = Path(find_spec("sglang").origin).resolve().parent
 PACKAGE = Path(sgl_amd_mono.__file__).resolve().parent
+DAS = (ROOT / "kernels/ops/attention/dsv4/lightop_indexer.py").is_file()
 
 
 @lru_cache(maxsize=None)
@@ -110,6 +111,8 @@ def test_every_sglang_import_is_declared(path):
 
 @pytest.mark.parametrize("path", READERS, ids=_id)
 def test_sglang_provides_what_the_plugin_reads(path):
+    if path.is_relative_to(PACKAGE / "hcu") and not DAS:
+        pytest.skip("the HCU backend uses the DAS SGLang interface")
     missing = []
     for pattern, names in _declared(path).items():
         files = _files(pattern)

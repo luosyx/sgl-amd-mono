@@ -19,6 +19,19 @@ from .glue.dispatch import run_with_stage_hooks
 from .spec import K2I_LOGITS_REL, MAX_TEST_ROWS, install_registry_stage_hooks
 
 
+SGLANG_READS = {
+    "srt/monokernels/spec.py": (
+        "MONOKERNEL_API_VERSION",
+        "DeviceLimits",
+        "Feature",
+        "MonoSpec",
+        "Numerics",
+        "NumericsKind",
+        "Requirements",
+    ),
+}
+
+
 def _decode_widths():
     if os.environ.get("SGLANG_HCU_DSV41_WIDE_DECODE") == "1":
         return tuple(range(1, MAX_TEST_ROWS + 1))
