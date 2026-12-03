@@ -6,11 +6,11 @@ import torch
 
 from sgl_amd_mono.hcu.common.device import is_gfx938
 from sgl_amd_mono.hcu.common.lightop import native
-from sgl_amd_mono.hcu.deepseek_v41.gfx938.stages.router import k2_route
 
 
 @pytest.mark.parametrize("rows", (1, 2, 3, 4))
-def test_fused_gate_matches_separate_gemm_and_topk(rows):
+@pytest.mark.parametrize("apply_scale", (False, True))
+def test_fused_gate_matches_separate_gemm_and_topk(rows, apply_scale):
     if not torch.cuda.is_available() or not is_gfx938(torch.device("cuda", 0)):
         pytest.skip("requires gfx938")
     op, _ = native()
@@ -23,7 +23,7 @@ def test_fused_gate_matches_separate_gemm_and_topk(rows):
     bias = torch.randn(384, generator=g, device="cuda", dtype=torch.float32)
 
     def forward():
-        return op._bf16_mega_gate_hcu(x, weight, bias, 6, True, 1.5, True)
+        return op._bf16_mega_gate_hcu(x, weight, bias, 6, True, 1.5, apply_scale)
 
     stream = torch.cuda.Stream()
     stream.wait_stream(torch.cuda.current_stream())
@@ -37,7 +37,9 @@ def test_fused_gate_matches_separate_gemm_and_topk(rows):
     for _ in range(3):
         x.normal_(generator=g)
         expected_logits = torch.mm(x, weight.t(), out_dtype=torch.float32)
-        ref_weight, ref_ids = k2_route(expected_logits, bias, 6, True, 1.5, True)
+        ref_weight, ref_ids = op.moe_fused_gate_sqrtsoftplus_v41_hcu(
+            expected_logits, bias, 6, 0, True, 1.5, apply_scale,
+        )
         graph.replay()
         torch.testing.assert_close(actual_logits, expected_logits, rtol=2e-4, atol=2e-4)
         order = actual_ids.argsort(dim=1)

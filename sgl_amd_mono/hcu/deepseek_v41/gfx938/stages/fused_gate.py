@@ -68,7 +68,7 @@ def forward_gate(original, moe, hidden_states, gemm_output_zero_allocator, *, fu
 
     weights, ids, logits = op._bf16_mega_gate_hcu(
         x, weight, bias, cfg.top_k, cfg.renormalize, cfg.routed_scaling_factor,
-        not cfg.apply_routed_scaling_factor_on_output,
+        bool(cfg.apply_routed_scaling_factor_on_output),
     )
     output = StandardTopKOutput(weights, ids.to(torch.int32), logits)
     pending_gate.set(PendingGate(moe.topk, output, baseline))
