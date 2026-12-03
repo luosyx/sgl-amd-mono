@@ -8,7 +8,7 @@
 | 上游入口 | gfx950 融合边界 | gfx938 HIP 入口 | 仍由 DAS 调用的阶段 |
 | --- | --- | --- | --- |
 | [K1 `build_mono_k1`](../deepseek_v41/gfx950/layer.py#L225) | mHC、RMSNorm、Q/KV 投影、Q/KV 规范化与 RoPE | `lightop.op.hc_mix_stats_sinkhorn_deepgemm`、新增 `lightop.op.dsv41_qk_swa` | Q/KV GEMM、低压缩比缓存写入及索引 Q/K 投影 |
-| [K2i `build_k2i`](../deepseek_v41/gfx950/indexer/k2i.py#L28) | 遍历分页索引并评分，交给消费者选择和重排 | `lightop.op.paged_mqa_logits_fp4`；紧凑候选可用 `lightop.op.paged_mqa_topk_fp4`，内部执行分块评分、逐级合并和物理槽位写回 | Dense TopK、候选源层策略与分组发布 |
+| [K2i `build_k2i`](../deepseek_v41/gfx950/indexer/k2i.py#L28) | 遍历分页索引并评分，交给消费者选择和重排 | `lightop.op.paged_mqa_logits_fp4`；紧凑候选可用 `lightop.op.paged_mqa_topk_fp4`，内部执行分块评分、逐级合并，最后一级合并与页索引写回共享一次 launch | Dense TopK、候选源层策略与分组发布 |
 | [K2 `build_mono_k2`](../deepseek_v41/gfx950/layer.py#L1004) / [`run_ffn`](../deepseek_v41/gfx950/layer.py#L695) | 稀疏注意力、输出投影、attention TP 归约、mHC 和 FFN 及其归约 | `lightop.op._bf16_mega_gate_hcu` 将 gate GEMM、sqrtsoftplus 和 TopK 放在一次 launch；`lightop.op.dsv41_mhc_post_norm` 融合归约后的残差重建、combine 和 RMSNorm | 稀疏 MLA、输出投影、routed/shared expert GEMM、TP 归约 |
 
 ## 开关与接入点

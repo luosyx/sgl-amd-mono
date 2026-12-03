@@ -306,13 +306,14 @@ def test_paired_verify_schedule_matches_single_row_schedule():
 
 
 @pytest.mark.parametrize("block_size", (8, 64))
-def test_fused_fp4_scoring_selection_replays(block_size):
+@pytest.mark.parametrize("contexts", ((333, 509), (333, 2049), (2049, 5099), (333, 32768, 65533)))
+def test_fused_fp4_scoring_selection_replays(block_size, contexts):
     from sgl_amd_mono.hcu.common.lightop import native
 
     op, _ = native()
     if not hasattr(op, "paged_mqa_topk_fp4"):
         pytest.skip("needs the fused FP4 scorer and selector")
-    case = fp4_case(ctxs=(333, 2049, 5099), seed=338, per_req=1)
+    case = fp4_case(ctxs=contexts, seed=338, per_req=1)
     table = case["table"]
     if block_size == 8:
         offsets = torch.arange(8, device=table.device, dtype=table.dtype)
