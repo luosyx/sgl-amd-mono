@@ -11,13 +11,14 @@ from sgl_amd_mono.hcu.common.lightop import native
 @pytest.mark.parametrize("rows", (1, 2, 3, 4))
 @pytest.mark.parametrize("heads,page_size", ((8, 128), (16, 64)))
 @pytest.mark.parametrize("normalize_q", (True, False))
-def test_qk_swa_matches_das_and_replays(rows, heads, page_size, normalize_q):
+def test_qk_swa_matches_das_and_replays(rows, heads, page_size, normalize_q, monkeypatch):
     if not torch.cuda.is_available() or not is_gfx938(torch.device("cuda", 0)):
         pytest.skip("requires gfx938")
     op, _ = native()
     if not hasattr(op, "dsv41_qk_swa"):
         pytest.skip("requires the LightOP dsv41_qk_swa binding")
 
+    from sglang.kernels.ops.attention import deepseek_v4_rope
     from sglang.kernels.ops.attention.dsv4.elementwise import (
         fused_k_norm_rope_flashmla,
         fused_rope_inplace,
@@ -34,6 +35,12 @@ def test_qk_swa_matches_das_and_replays(rows, heads, page_size, normalize_q):
         torch.ones((32, 32), device="cuda"),
         torch.randn((32, 32), device="cuda", generator=rng),
     )
+    if not normalize_q:
+        monkeypatch.setattr(deepseek_v4_rope, "_USE_BATCHED_ROPE", True)
+        # This pair lands on opposite sides of a BF16 rounding boundary if
+        # the cosine multiply is rounded before the addition.
+        q[0, 0, 448:450] = torch.tensor([-1.3515625, 0.451171875], **bf16)
+        freqs[0, 0] = complex(0.3088066577911377, -0.9511248469352722)
     positions = torch.arange(rows, device="cuda")
     slots = torch.arange(rows, device="cuda", dtype=torch.int32) + page_size - 1
     if rows > 1:
@@ -69,4 +76,7 @@ def test_qk_swa_matches_das_and_replays(rows, heads, page_size, normalize_q):
         )
         graph.replay()
         torch.testing.assert_close(cache, expected, rtol=0, atol=0)
-        torch.testing.assert_close(out_q, reference_q, rtol=1 / 128, atol=1e-6)
+        if normalize_q:
+            torch.testing.assert_close(out_q, reference_q, rtol=1 / 128, atol=1e-6)
+        else:
+            torch.testing.assert_close(out_q, reference_q, rtol=0, atol=0)
