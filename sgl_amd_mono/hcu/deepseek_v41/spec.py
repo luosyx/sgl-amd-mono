@@ -6,7 +6,7 @@ from functools import cache
 from importlib import import_module
 from inspect import signature
 
-from .gfx938.stages import dspark, engram
+from .gfx938.stages import dspark, engram, fused_gate
 from .glue import dispatch
 
 
@@ -55,11 +55,30 @@ _STAGES = (
     ),
 )
 
+_QK_SWA = (
+    "sglang.srt.models.deepseek_v4", "MQALayer._forward_prepare",
+    dispatch.prepare_qk_swa,
+    ("self", "x", "positions", "forward_batch", "attn_backend", "q_out", "x_quant",
+     "q_rope_out", "k_nope_out", "k_rope_out", "overlap_layer_split_prefetch"),
+)
+
 _COMPACT_TOPK = (
     "sglang.srt.layers.attention.dsv4.candidate_indexer_lightop",
     "LightopCandidateIndexer.select_decode",
     dispatch.paged_selection,
     ("self", "candidate_metadata", "inputs", "page_indices", "raw_indices"),
+)
+
+_FUSED_GATE = (
+    (
+        "sglang.srt.models.deepseek_common.amd.deepseek_v2_hip_moe", "forward_gate",
+        dispatch.prepare_fused_gate,
+        ("moe", "hidden_states", "gemm_output_zero_allocator", "fused_gate"),
+    ),
+    (
+        "sglang.srt.layers.moe.topk", "TopK.forward", fused_gate.forward_topk,
+        ("self", "args", "kwargs"),
+    ),
 )
 
 _MHC_POST_NORM = (
@@ -107,8 +126,14 @@ def _available_stage_hooks():
     available = []
     skip_mix_stats = os.environ.get("SGLANG_HCU_DSV41_SKIP_MIX_STATS") == "1"
     stages = _STAGES
+    if os.environ.get("SGLANG_HCU_DSV41_QK_SWA") == "1":
+        stages = (*stages, _QK_SWA)
     if os.environ.get("SGLANG_HCU_DSV41_COMPACT_TOPK") == "1":
         stages = (*stages, _COMPACT_TOPK)
+    if os.environ.get("SGLANG_HCU_DSV41_FUSED_GATE") == "1" and all(
+        _compatible(module, path, params) for module, path, _, params in _FUSED_GATE
+    ):
+        stages = (*stages, *_FUSED_GATE)
     if os.environ.get("SGLANG_HCU_DSV41_MHC_POST_NORM") == "1":
         stages = (*stages, _MHC_POST_NORM)
     if os.environ.get("SGLANG_HCU_DSV41_DSPARK_GREEDY_VERIFY") == "1":

@@ -1,8 +1,9 @@
 from contextvars import ContextVar
 
 from ... import legacy_enabled
-from ..gfx938.attention.front import k1_store
+from ..gfx938.attention.front import k1_store, qk_swa_prepare
 from ..gfx938.indexer.runner import compact_topk, k2i_score
+from ..gfx938.stages import fused_gate
 from ..gfx938.stages.hc import k1_mix_stats
 from ..gfx938.stages.mhc_boundary import post_fusion
 from ..gfx938.stages.router import k2_route
@@ -17,9 +18,11 @@ _model_active = ContextVar("sgl_hcu_mono_dsv41_model", default=False)
 
 def run_with_stage_hooks(forward, active, *args, **kwargs):
     token = _model_active.set(active)
+    gate_token = fused_gate.pending_gate.set(None)
     try:
         return forward(*args, **kwargs)
     finally:
+        fused_gate.pending_gate.reset(gate_token)
         _model_active.reset(token)
 
 
@@ -116,3 +119,15 @@ def mix_stats(original, hc, x):
             if result is not None:
                 return result
     return original(hc, x)
+
+
+def prepare_qk_swa(original, attn, *args, **kwargs):
+    if not _model_active.get():
+        return original(attn, *args, **kwargs)
+    return qk_swa_prepare(original, attn, *args, **kwargs)
+
+
+def prepare_fused_gate(original, *args, **kwargs):
+    if _model_active.get():
+        return fused_gate.forward_gate(original, *args, **kwargs)
+    return original(*args, **kwargs)

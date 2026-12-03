@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: Apache-2.0
+"""K2 gate GEMM and TopK share a single HIP launch."""
+
+import pytest
+import torch
+
+from sgl_amd_mono.hcu.common.device import is_gfx938
+from sgl_amd_mono.hcu.common.lightop import native
+from sgl_amd_mono.hcu.deepseek_v41.gfx938.stages.router import k2_route
+
+
+@pytest.mark.parametrize("rows", (1, 2, 3, 4))
+def test_fused_gate_matches_separate_gemm_and_topk(rows):
+    if not torch.cuda.is_available() or not is_gfx938(torch.device("cuda", 0)):
+        pytest.skip("requires gfx938")
+    op, _ = native()
+    if not hasattr(op, "_bf16_mega_gate_hcu"):
+        pytest.skip("requires LightOP's fused router")
+
+    g = torch.Generator(device="cuda").manual_seed(825)
+    x = torch.randn((rows, 5120), generator=g, device="cuda", dtype=torch.bfloat16)
+    weight = torch.randn((384, 5120), generator=g, device="cuda", dtype=torch.bfloat16)
+    bias = torch.randn(384, generator=g, device="cuda", dtype=torch.float32)
+
+    def forward():
+        return op._bf16_mega_gate_hcu(x, weight, bias, 6, True, 1.5, True)
+
+    forward()
+    graph = torch.cuda.CUDAGraph()
+    with torch.cuda.graph(graph):
+        actual_weight, actual_ids, actual_logits = forward()
+
+    for _ in range(3):
+        x.normal_(generator=g)
+        expected_logits = torch.mm(x, weight.t(), out_dtype=torch.float32)
+        ref_weight, ref_ids = k2_route(expected_logits, bias, 6, True, 1.5, True)
+        graph.replay()
+        torch.testing.assert_close(actual_logits, expected_logits, rtol=2e-4, atol=2e-4)
+        order = actual_ids.argsort(dim=1)
+        ref_order = ref_ids.argsort(dim=1)
+        torch.testing.assert_close(
+            actual_ids.gather(1, order), ref_ids.gather(1, ref_order).long(), rtol=0, atol=0,
+        )
+        torch.testing.assert_close(
+            actual_weight.gather(1, order), ref_weight.gather(1, ref_order),
+            rtol=2e-5, atol=2e-6,
+        )

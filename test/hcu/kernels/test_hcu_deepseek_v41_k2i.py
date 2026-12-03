@@ -303,3 +303,42 @@ def test_paired_verify_schedule_matches_single_row_schedule():
         torch.testing.assert_close(
             paired[row, :length], single[row, :length], rtol=0, atol=0
         )
+
+
+@pytest.mark.parametrize("block_size", (8, 64))
+def test_fused_fp4_scoring_selection_replays(block_size):
+    from sgl_amd_mono.hcu.common.lightop import native
+
+    op, _ = native()
+    if not hasattr(op, "paged_mqa_topk_fp4"):
+        pytest.skip("needs the fused FP4 scorer and selector")
+    case = fp4_case(ctxs=(333, 2049, 5099), seed=338, per_req=1)
+    table = case["table"]
+    if block_size == 8:
+        offsets = torch.arange(8, device=table.device, dtype=table.dtype)
+        table = (table.unsqueeze(-1) * 8 + offsets).flatten(-2)
+    (q, scales), cache = _pack(case)
+    weights = case["w"].float()
+    lengths = case["bounds"]
+    width = table.size(1) * block_size
+    pages = torch.empty((q.shape[0], TOPK), dtype=torch.int32, device=q.device)
+    raw = torch.empty_like(pages)
+
+    def fused():
+        op.paged_mqa_topk_fp4(
+            q, scales, cache, weights, lengths, table, width, block_size, pages, raw,
+        )
+
+    fused()
+    graph = torch.cuda.CUDAGraph()
+    with torch.cuda.graph(graph):
+        fused()
+    for increment in (0, 1):
+        lengths.sub_(increment)
+        scores = k2i_score(q=(q, scales), cache=cache, weights=weights, lens=lengths,
+                           table=table, schedule=None, width=width, block_size=block_size,
+                           rows_per_request=1)
+        raw_ref, pages_ref = _topk(scores, lengths, table, block_size)
+        graph.replay()
+        torch.testing.assert_close(_sorted_sets(pages), _sorted_sets(pages_ref), rtol=0, atol=0)
+        torch.testing.assert_close(_sorted_sets(raw), _sorted_sets(raw_ref), rtol=0, atol=0)
